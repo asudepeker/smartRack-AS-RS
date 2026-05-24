@@ -1,0 +1,186 @@
+@model IEnumerable<ASRS.Core.DTOs.WorkOrderListDto>
+@using ASRS.Core.Enums
+@{
+    ViewData["Title"] = "İş Emirleri";
+    var totalCount = Model.Count();
+    var completedCount = Model.Count(w => w.Status == WorkOrderStatus.Completed);
+    var inProcessCount = Model.Count(w =>
+        w.Status == WorkOrderStatus.Approved ||
+        w.Status == WorkOrderStatus.WaitingForMaterial ||
+        w.Status == WorkOrderStatus.InProgress);
+    var cancelledCount = Model.Count(w => w.Status == WorkOrderStatus.Cancelled);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/workorder.css" asp-append-version="true" />
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert-box alert-error">@TempData["Error"]</div>
+}
+
+<div class="page-header">
+    <h1 class="page-title">İş Emirleri</h1>
+    @if (User.IsInRole("Yönetici") || User.IsInRole("Üretim"))
+    {
+        <a asp-action="Create" class="btn-primary">+ Yeni İş Emri Oluştur</a>
+    }
+</div>
+
+<div class="wo-stats-grid">
+    <div class="wo-stat-card">
+        <div class="wo-stat-label">Toplam İş Emri</div>
+        <div class="wo-stat-value">@totalCount</div>
+    </div>
+    <div class="wo-stat-card stat-completed">
+        <div class="wo-stat-label">Tamamlanan</div>
+        <div class="wo-stat-value">@completedCount</div>
+    </div>
+    <div class="wo-stat-card stat-inprocess">
+        <div class="wo-stat-label">Süreçte</div>
+        <div class="wo-stat-value">@inProcessCount</div>
+    </div>
+    <div class="wo-stat-card stat-cancelled">
+        <div class="wo-stat-label">İptal Edilen</div>
+        <div class="wo-stat-value">@cancelledCount</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">@Model.Count() iş emri</h2>
+        <form method="get" asp-action="Index" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <input type="text" name="search" class="form-input" placeholder="Ara..." value="@ViewBag.Search"
+                   style="width:180px;" />
+            <select name="status" class="form-input" style="width:170px;">
+                <option value="">Tüm Durumlar</option>
+                <option value="0" selected="@(ViewBag.Status?.ToString() == "0" ? "selected" : null)">Taslak</option>
+                <option value="1" selected="@(ViewBag.Status?.ToString() == "1" ? "selected" : null)">Onaylandı</option>
+                <option value="2" selected="@(ViewBag.Status?.ToString() == "2" ? "selected" : null)">Malzeme Bekleniyor
+                </option>
+                <option value="3" selected="@(ViewBag.Status?.ToString() == "3" ? "selected" : null)">Devam Ediyor
+                </option>
+                <option value="4" selected="@(ViewBag.Status?.ToString() == "4" ? "selected" : null)">Tamamlandı
+                </option>
+                <option value="5" selected="@(ViewBag.Status?.ToString() == "5" ? "selected" : null)">İptal</option>
+            </select>
+            <button type="submit" class="btn-primary">Filtrele</button>
+            <a asp-action="Index" class="btn-edit">Temizle</a>
+        </form>
+    </div>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>No</th>
+                <th>Başlık</th>
+                <th>Ürün</th>
+                <th>Miktar</th>
+                <th>Öncelik</th>
+                <th>Durum</th>
+                <th>Başlangıç</th>
+                <th>Bitiş</th>
+                <th>Oluşturan</th>
+                <th>Oluşturulma</th>
+                <th>İşlem</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var w in Model)
+            {
+                <tr>
+                    <td><a asp-action="Details" asp-route-id="@w.Id" class="order-number">@w.OrderNumber</a></td>
+                    <td>@w.Title</td>
+                    <td>
+                        <span class="product-code">@w.ProductCode</span>
+                        <span class="product-name">@w.ProductName</span>
+                    </td>
+                    <td>@w.Quantity</td>
+                    <td>
+                        @if (w.Priority == WorkOrderPriority.High)
+                        {
+                            <span class="priority priority-high">Yüksek</span>
+                        }
+                        else if (w.Priority == WorkOrderPriority.Medium)
+                        {
+                            <span class="priority priority-medium">Orta</span>
+                        }
+                        else
+                        {
+                            <span class="priority priority-low">Düşük</span>
+                        }
+                    </td>
+                    <td>
+                        @if (w.Status == WorkOrderStatus.Draft)
+                        {
+                            <span class="wo-status status-draft">Taslak</span>
+                        }
+                        else if (w.Status == WorkOrderStatus.Approved)
+                        {
+                            <span class="wo-status status-approved">Onaylandı</span>
+                        }
+                        else if (w.Status == WorkOrderStatus.WaitingForMaterial)
+                        {
+                            <span class="wo-status status-waiting">Malzeme Bekleniyor</span>
+                        }
+                        else if (w.Status == WorkOrderStatus.InProgress)
+                        {
+                            <span class="wo-status status-inprogress">Devam Ediyor</span>
+                        }
+                        else if (w.Status == WorkOrderStatus.Completed)
+                        {
+                            <span class="wo-status status-completed">Tamamlandı</span>
+                        }
+                        else
+                        {
+                            <span class="wo-status status-cancelled">İptal</span>
+                        }
+                    </td>
+                    <td>@w.PlannedStartDate.ToString("dd.MM.yyyy")</td>
+                    <td>@w.PlannedEndDate.ToString("dd.MM.yyyy")</td>
+                    <td>@(w.CreatedByUserName ?? "-")</td>
+                    <td>@w.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>
+                        <div class="action-cell">
+                            @if (User.IsInRole("Yönetici") || User.IsInRole("Üretim") || User.IsInRole("Depo"))
+                            {
+                                <form method="post" asp-action="UpdateStatus" asp-route-id="@w.Id"
+                                      style="display:flex; gap:0.4rem; align-items:center;">
+                                    <select name="status" class="form-input status-select">
+                                        <option value="0" selected="@(w.Status == WorkOrderStatus.Draft ? "selected" : null)">
+                                            Taslak</option>
+                                            <option value="1"
+                                                    selected="@(w.Status == WorkOrderStatus.Approved ? "selected" : null)">Onaylandı
+                                            </option>
+                                            <option value="2"
+                                                    selected="@(w.Status == WorkOrderStatus.WaitingForMaterial ? "selected" : null)">
+                                                Malzeme Bekleniyor</option>
+                                                <option value="3"
+                                                        selected="@(w.Status == WorkOrderStatus.InProgress ? "selected" : null)">Devam
+                                                    Ediyor</option>
+                                                    <option value="4"
+                                                            selected="@(w.Status == WorkOrderStatus.Completed ? "selected" : null)">Tamamlandı
+                                                    </option>
+                                                    <option value="5"
+                                                            selected="@(w.Status == WorkOrderStatus.Cancelled ? "selected" : null)">İptal
+                                                    </option>
+                                                </select>
+                                                <button type="submit" class="btn-edit">Güncelle</button>
+                                            </form>
+                                        }
+                                        @if (User.IsInRole("Yönetici"))
+                                        {
+                                            <form method="post" asp-action="Delete" asp-route-id="@w.Id"
+                                                  onsubmit="return confirm('@w.OrderNumber silinecek. Emin misiniz?')">
+                                                <button type="submit" class="btn-delete">Sil</button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
